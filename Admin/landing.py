@@ -183,7 +183,10 @@ MARKETING_COPILOT_PROJECT = {
     "image_url": "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1400&q=85",
     "image_alt": "A marketing performance dashboard on a laptop screen",
     "status": "available",
-    "featured": True, "show_public": True, "show_workspace": True, "display_order": 13,
+    # Featured projects sort by display_order and the workspace pager shows four
+    # per page, so an order above the other featured entries (1, 8, 9, 11) would
+    # push a brand-new project onto page two where nobody would find it.
+    "featured": True, "show_public": True, "show_workspace": True, "display_order": 2,
     "project_url": "#signin",
     "blog_slug": "",
 }
