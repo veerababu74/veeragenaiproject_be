@@ -1002,6 +1002,108 @@ PROJECT_GUIDES = [
 			paragraph("This is defensive material. The payloads illustrate published categories against this lab's own detectors, nothing targets a real system, and the point of every example is the defence it motivates. The scanner accepts typed input for one reason: the fastest way to learn that a pattern matcher is a filter and not a wall is to take something it blocks and rewrite it until it does not."),
 		],
 	},
+	{
+		"slug": "the-question-that-needs-three-systems",
+		"title": "The Question That Needs Three Systems",
+		"description": "A marketing copilot that routes: documents, a SQL database, or both — and refuses when the answer is in neither. How it decides, how it is measured, and why most of it deliberately is not an agent.",
+		"tags": ["RAG", "Agents", "LangGraph", "Evaluation", "Text-to-SQL", "Guardrails"],
+		"project_id": "marketing-copilot",
+		"published": True,
+		"blocks": [
+			heading("Three silos and one sentence", 1),
+			paragraph("A marketing team's knowledge sits in three places that cannot talk to each other. Brand guidelines, campaign briefs and post-campaign retros are documents nobody can find, because search is keyword-based and half the files are called Brief_v3_FINAL_v2. Campaign performance is in a database two analysts can query, so everyone else files a ticket and waits. And the claim rules — what you may say about a regulated product — are in a PDF people meet for the first time when legal rejects their copy."),
+			paragraph("Any one of those is a tractable problem. What makes this interesting is a single question that crosses all three:"),
+			paragraph("\u201cWhy did the Q3 LinkedIn fintech campaign underperform, and draft a revised brief for Q4.\u201d"),
+			paragraph("Read what that actually requires. Numbers, from the database. Context — the original brief, the audience definition, the retro — from the documents. A causal synthesis of the two. A generated asset in the house voice. And a check that nothing in the draft breaks a claim rule. Five steps, and which of them are needed depends on the question you asked."),
+			paragraph("That last clause is the whole argument for an agent, and it is the only argument this project makes. Not that agents are good; that the number and order of the steps is not known in advance."),
+
+			heading("Most of it is deliberately not an agent"),
+			paragraph("The temptation, having built a router, is to route everything through it. That is a mistake worth naming, because an agent is a loop with a decision in it, and every loop is latency, cost and a new way to fail."),
+			table(
+				["Question", "What it needs", "Agentic?"],
+				[
+					["What is our brand voice on LinkedIn?", "One retrieval, one generation", "No — a fixed chain"],
+					["What was ROAS by channel last quarter?", "One SQL query", "No — a tool call"],
+					["Why did X underperform, and fix it", "Retrieval + SQL + synthesis + generation + a compliance check, order unknown", "Yes"],
+				],
+			),
+			paragraph("So the routing is the intelligent part, and the common paths stay dumb. A classifier reads the question and sends it down one of four routes; roughly seven in ten never enter the loop at all. The agent exists for the minority of questions that earn it."),
+
+			heading("The graph"),
+			paragraph("It is a LangGraph state machine rather than a free-form ReAct loop, for three reasons: every node is a function that can be tested on its own, the control flow is data rather than prose buried in a prompt, and the path a request took is recoverable afterwards because each node appends to the state."),
+			diagram("""flowchart TD
+    Q[Question] --> R{route}
+    R -->|rag| RET[retrieve]
+    R -->|hybrid| RET
+    R -->|generate| RET
+    R -->|sql| SQL[query the numbers]
+    RET --> G{grade the context}
+    G -->|irrelevant| RW[rewrite the query]
+    RW -->|under the cap| RET
+    G -->|relevant| SYN[synthesise]
+    G -->|hybrid| SQL
+    SQL --> SYN
+    RW -->|cap reached| SYN
+    SYN --> C[compliance check]
+    C --> A[Answer + citations + SQL]"""),
+			paragraph("The edge worth pointing at is the one looping back into retrieval. A grader node judges whether the retrieved passages can actually answer the question, and if they cannot, a rewriter reformulates and tries again. Grading the context rather than the answer is the point: it catches a retrieval failure before a fluent answer has been written from irrelevant chunks."),
+
+			heading("Four decisions that carry it"),
+			heading("1. Anything you would put in a WHERE clause is metadata", 3),
+			paragraph("The first real failure. Asked about the Q3 campaign, it returned the Q1 brief. The two documents are near-identical semantically — same structure, same channel, same segment — and differ by a quarter that a 1536-dimension embedding barely encodes. Cosine similarity does not understand recency."),
+			paragraph("The fix was not a better embedding model or a longer prompt. Quarter, channel and segment are extracted at ingestion into metadata, parsed back out of the question, and applied as a filter before similarity is consulted at all. It turns a semantic problem into a lookup."),
+			heading("2. Vector search retrieves; it does not compute", 3),
+			paragraph("The second failure was worse, because it produced no error. Asked for ROAS across channels, the system found chunks that mentioned ROAS and did confident mental arithmetic on them. The number was fluent, plausible and wrong — which is exactly how a wrong figure reaches a board deck."),
+			paragraph("Numbers are therefore never embedded. Anything comparative, aggregate or arithmetic routes to text-to-SQL, and the generated query is returned alongside the answer so an analyst can check it in five seconds. A number nobody can check is a number nobody should paste anywhere."),
+			paragraph("The safety here is not a polite instruction in a prompt. The query is parsed and rejected unless it is a single SELECT against one table, a LIMIT is imposed, and it executes over a connection opened read-only at the SQLite URI level — so the database refuses a write, rather than the model being asked not to attempt one. Prompt rules are the last line of defence, never the first."),
+			heading("3. Chunk on structure, not on length", 3),
+			paragraph("These documents are briefs and playbooks with real headings, and a heading is the unit of meaning. A fixed character window will happily merge the Audience section of one campaign with the Budget of the next, producing a chunk that is fluent, retrievable and about nothing. Splitting on headings and carrying the heading into the chunk text fixes it; long sections fall back to a windowed split, so the strategy degrades rather than breaks."),
+			heading("4. Every loop needs a bound and a defined behaviour at the bound", 3),
+			paragraph("The self-correction loop initially did not terminate. On a question whose answer simply was not in the corpus, the grader rejected the context, the rewriter reformulated, retrieval failed again, and around it went."),
+			paragraph("Attempts are now capped at two, and — the part that matters more — the behaviour at the cap is defined: name what was searched, say what was not found, and stop. Abstention is not a behaviour you get for free. Left alone, a language model will always find something to say."),
+
+			heading("How it is measured"),
+			paragraph("One principle organises the whole harness: score retrieval and generation separately. When quality drops you have to know whether the wrong context was fetched or a bad answer was written from good context, because those have different fixes. A single end-to-end number cannot tell you, and you will spend a day guessing."),
+			table(
+				["Family", "Metrics", "What it answers"],
+				[
+					["Retrieval", "Recall@k, MRR", "Did the right document reach the top k, and how high up?"],
+					["Generation", "Answer quality, grounded rate", "Did it use what it found, and cite it?"],
+					["Agent", "Routing accuracy, mean attempts, abstention", "Did it take a sensible path, and stop when it should?"],
+					["End to end", "Pass rate", "Answered well AND grounded — either alone is not success"],
+				],
+			),
+			paragraph("Recall@k is read first, because it is the ceiling on everything downstream: if the document was never retrieved, no prompt change can rescue the answer."),
+			paragraph("The agent family is the one most RAG evaluations skip. Routing accuracy matters because a misroute makes every other metric meaningless — a question sent to the document search when it needed SQL will score badly on retrieval for reasons that have nothing to do with retrieval. And mean attempts is an early warning: a rising value means the corpus and the questions are drifting apart, before anyone has complained."),
+			heading("The slice that matters most has no answers in it"),
+			paragraph("Two of the golden cases ask about things the corpus does not contain — a TikTok strategy for Japan, spend figures from 2019. The pass condition is that the copilot refuses them."),
+			paragraph("It is worth being blunt about why. A system that never says \u201cI don't know\u201d is not accurate. It is confident, which is a different property and a much more dangerous one in a tool whose output goes into customer-facing copy. Abstention is a feature, it has to be built deliberately, and if it is not tested it will quietly stop working."),
+
+			heading("Watching it in production"),
+			paragraph("Here is the observation that should shape every RAG dashboard: bad retrieval does not throw an exception. It returns confident nonsense with a 200. So error rate — the metric most services are monitored on — is precisely the metric that will not catch the failure you care about."),
+			table(
+				["Signal", "What a change means"],
+				[
+					["Median top retrieval score falling", "Retrieval decay — usually a bad ingestion or an embedding change. Fires before users complain"],
+					["Loop-exhaustion count rising", "The agent is failing to find context, and spending money doing it"],
+					["p95 latency", "The median is not the experience; the slow requests are"],
+					["Thumbs-down, joined to citations", "The actual roadmap. Each one names a retrieval miss, a prompt problem, or a missing document"],
+				],
+			),
+			paragraph("Every answer is stored with its route, its citations, its attempts and its retrieval score in the same database as the campaign data. That is a deliberate choice rather than a convenience: it makes \u201cshow me every thumbs-down answer this week and the chunks it cited\u201d a single join instead of a data-engineering project. That query is how retrieval problems are actually found."),
+
+			heading("What it does not claim"),
+			bullets(
+				"The compliance node is a guardrail, not a gate. It catches unqualified guarantees, unsourced superlatives and unapproved customer names before a human reviewer spends time on them. It cannot make a claim legally safe, and a rephrasing in ordinary words will walk straight past it — which is the honest limit of pattern matching, and the reason it escalates rather than silently rewriting.",
+				"It does not do causal attribution. Asked why a campaign underperformed, it reports what the retro said and what the numbers show. A documented explanation that correlates with a drop is not proof of a cause, and the answer says which parts are evidenced and which are inference.",
+				"Freshness is an operational commitment, not a feature. A stale corpus produces confident, out-of-date answers, and that is the failure mode this design is least able to detect on its own.",
+			),
+
+			heading("The thing worth taking away"),
+			paragraph("The retrieval and the model calls were the easy part. What took the time was ingestion discipline, deciding what belongs in a vector store and what does not, bounding a loop, and building the evaluation that tells you which half broke."),
+			paragraph("If there is one change worth making earlier than it was made here: build the evaluation harness before the first quality complaint rather than after the third. Everything fixed before that point was fixed by guessing."),
+		],
+	},
 ]
 
 
