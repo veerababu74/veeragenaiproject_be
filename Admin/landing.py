@@ -175,6 +175,20 @@ SIMPLE_AGENT_PROJECT = {
 }
 
 
+MARKETING_COPILOT_PROJECT = {
+    "id": "marketing-copilot", "title": "Marketing Copilot — RAG + Agent, End to End",
+    "summary": "Ask a marketing question and watch the agent choose its own path: search the documents, query the campaign database, or do both — then check the draft against the claim rules. Every route, retrieval score and generated SQL is shown.",
+    "category": "Generative AI",
+    "tags": ["RAG", "Agents", "LangGraph", "Evaluation", "Text-to-SQL", "Guardrails"],
+    "image_url": "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1400&q=85",
+    "image_alt": "A marketing performance dashboard on a laptop screen",
+    "status": "available",
+    "featured": True, "show_public": True, "show_workspace": True, "display_order": 13,
+    "project_url": "#signin",
+    "blog_slug": "",
+}
+
+
 DEFAULT_LANDING_CONTENT = {
     "brand_name": "Veera AI",
     "announcement": "Engineering intelligence for the physical world",
@@ -401,6 +415,10 @@ async def ensure_simple_agent_project():
 
 async def ensure_inside_llm_project():
     await _ensure_built_in_project(INSIDE_LLM_PROJECT)
+
+
+async def ensure_marketing_copilot_project():
+    await _ensure_built_in_project(MARKETING_COPILOT_PROJECT)
 
 
 async def ensure_lab_projects():
