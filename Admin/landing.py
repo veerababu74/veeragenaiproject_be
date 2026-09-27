@@ -192,6 +192,20 @@ MARKETING_COPILOT_PROJECT = {
 }
 
 
+INTERVIEW_AGENT_PROJECT = {
+    "id": "interview-agent", "title": "Live AI Interview — Spoken, and Graded",
+    "summary": "Upload your resume, point it at your GitHub, choose how many questions and what kind — then answer out loud. The plan is written before the first question is asked, so the count and the mix are exact, and every answer is graded against what a strong one should have contained.",
+    "category": "Generative AI",
+    "tags": ["Agents", "Speech to Text", "Text to Speech", "Whisper", "ElevenLabs", "Evaluation"],
+    "image_url": "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&w=1400&q=85",
+    "image_alt": "Two people mid-conversation across a desk in an interview",
+    "status": "available",
+    "featured": True, "show_public": True, "show_workspace": True, "display_order": 3,
+    "project_url": "#signin",
+    "blog_slug": "",
+}
+
+
 DEFAULT_LANDING_CONTENT = {
     "brand_name": "Veera AI",
     "announcement": "Engineering intelligence for the physical world",
@@ -422,6 +436,10 @@ async def ensure_inside_llm_project():
 
 async def ensure_marketing_copilot_project():
     await _ensure_built_in_project(MARKETING_COPILOT_PROJECT)
+
+
+async def ensure_interview_agent_project():
+    await _ensure_built_in_project(INTERVIEW_AGENT_PROJECT)
 
 
 async def ensure_lab_projects():
