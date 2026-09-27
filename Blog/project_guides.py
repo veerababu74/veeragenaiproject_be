@@ -1104,6 +1104,94 @@ PROJECT_GUIDES = [
 			paragraph("If there is one change worth making earlier than it was made here: build the evaluation harness before the first quality complaint rather than after the third. Everything fixed before that point was fixed by guessing."),
 		],
 	},
+	{
+		"slug": "why-the-questions-are-written-before-you-answer",
+		"title": "Why the Questions Are Written Before You Answer",
+		"description": "An AI interviewer that reads your resume, your GitHub and your LinkedIn, then asks twenty spoken questions and grades every one. The design decisions are mostly about refusing to let a model do things arithmetic does better.",
+		"tags": ["Agents", "Speech to Text", "Text to Speech", "Whisper", "Evaluation", "Prompt Design"],
+		"project_id": "interview-agent",
+		"published": True,
+		"blocks": [
+			heading("The obvious design is the broken one", 1),
+			paragraph("Build an AI interviewer and the first architecture that comes to mind writes itself. Hold a conversation. After each answer, ask the model for the next question. Keep going until you have had enough. It is the smallest amount of code that produces something demo-able, and it fails in three specific ways that only show up around question eight."),
+			paragraph("It drifts. A model asked repeatedly for \u201canother interview question\u201d anchors on what it just produced, so the questions converge in subject and phrasing. Ask for twenty and the last twelve are variations on the eighth."),
+			paragraph("It cannot count. Nothing in the loop knows how many questions remain, so it cannot pace difficulty, cannot honour \u201cfive of each type\u201d, and cannot tell you how far through you are. Asking for \u201ca balanced mix\u201d returns whatever the model feels like, and it will feel differently next time."),
+			paragraph("And it cannot be checked. Every question depends on the whole conversation before it, so a bad question is unreproducible and untestable."),
+			paragraph("So this project does the opposite. The entire interview is written before the first question is asked."),
+
+			heading("Decide the slots with arithmetic, not with a prompt"),
+			paragraph("The word \u201cplan\u201d suggests asking a model for a plan. That is still the wrong move. The plan has a structure that is not a language problem at all: twenty slots, each with a type, a difficulty and a topic. Deciding which slot is which is division."),
+			paragraph("Largest-remainder allocation hands out twenty slots over four selected types as 5/5/5/5, and over three as 7/7/6. Then it interleaves them, because six behavioural questions in a row is not an interview, it is three quizzes played back to back. Difficulty ramps across the arc: the first quarter easy, because everyone answers the first question worse than they can, and the last third hard, because that is where the ceiling actually shows."),
+			table(
+				["Decision", "Who makes it", "Why"],
+				[
+					["How many of each type", "Python", "Division. A model asked for a balanced mix returns an opinion"],
+					["Which slot is hard", "Python", "The arc is a rule, and a rule should not be resampled"],
+					["What the question says", "The model", "This is the part that is actually a language problem"],
+					["Whether an answer earned a follow-up", "The model", "Requires reading the answer"],
+				],
+			),
+			paragraph("The model is handed slot 7 of 20 \u2014 scenario, hard, Kubernetes \u2014 and asked to write one question. It cannot corrupt the distribution, because the distribution was settled before it was called. The slot is the authority; the model's echo of it is discarded."),
+			paragraph("Follow-ups are the one deliberate exception, and they prove the rule. A follow-up exists because of what you just said, so it is the only question that genuinely cannot be planned. It is capped at a fifth of the count, because otherwise a talkative candidate turns a twenty-question interview into forty and the promised length \u2014 the one thing the plan exists to guarantee \u2014 quietly becomes a lie."),
+
+			heading("Grade each answer alone"),
+			paragraph("The tempting design here is also the wrong one: give the grader the transcript so far, for \u201ccontext\u201d. Do that and it stops grading the answer and starts grading the candidate. A weak third answer drags down the eighth, because the model has formed a view and every subsequent score is evidence for it."),
+			paragraph("So the grader sees one question, the three to five points a strong answer was supposed to contain, and what was said. Nothing else. The points were written at the same time as the question, by the same call, which is what makes the score mean something: it is measured against a rubric that existed before the answer did, rather than against whatever standard the model feels like applying today."),
+			paragraph("Two smaller things matter more than they look. The grader is told the transcript was spoken, and instructed to ignore filler, false starts and repetition \u2014 a transcript always reads worse than the answer sounded, and marking that down measures diction rather than knowledge. And it is told the candidate's seniority from the brief, so a mid-level engineer is not graded against a principal's answer."),
+			paragraph("One case never reaches the model at all. Under four words is a non-answer \u2014 silence, \u201cI don't know\u201d, a microphone that did not start \u2014 and it is scored zero with feedback written in Python. There is nothing to grade, and spending a model call to discover that is just latency."),
+
+			heading("Never let a model report a number it did not compute"),
+			paragraph("The final report is the part most likely to be quietly wrong, because it is the part that looks most like writing. Hand a model twenty graded answers and ask for a summary, and it will state an average. That average will be plausible, it will be presented with total confidence, and nobody will check it."),
+			paragraph("Every number in the report is therefore computed from the stored rows first \u2014 overall, per type, per topic, per difficulty, strong count, weak count, skipped count. The model receives those numbers, is told they are authoritative, and is asked to explain what they mean. It writes the narrative; it cannot invent the arithmetic."),
+			paragraph("This is the same discipline as the allocation, applied at the other end of the pipeline, and it is the single idea the project is built around: work out which parts of a task are actually language, and refuse to let the model near the rest."),
+
+			heading("Three jobs, three vendors"),
+			paragraph("An interview needs something to think, something to hear and something to speak. Tying all three to one vendor rules out most of the good options, and not symmetrically \u2014 Groq serves the fastest Whisper available anywhere and no voice worth listening to, ElevenLabs has the best voices and does not do chat, and the browser does two of the three for free and worse."),
+			table(
+				["Job", "Options", "Key required?"],
+				[
+					["Think \u2014 plan, grade, report", "OpenAI, Gemini, Anthropic, GroqCloud", "Yes. The only one that is"],
+					["Hear \u2014 speech to text", "Browser, OpenAI Whisper, Groq Whisper, Deepgram, ElevenLabs Scribe", "No, if browser"],
+					["Speak \u2014 text to speech", "Browser, ElevenLabs, OpenAI, Groq PlayAI, Deepgram Aura", "No, if browser"],
+				],
+			),
+			paragraph("Both voice jobs have a keyless browser option, so a single chat key runs the whole thing end to end. That matters more than it sounds: the cost of trying a bring-your-own-key project is not the money, it is the three separate console sign-ups before anything happens."),
+			paragraph("Which is also why every provider entry carries a direct link to the right page of the right console and the two or three steps once you are there, rendered in the interface rather than buried in a README. \u201cBring your own key\u201d quietly means \u201cgo and work out where from\u201d, and that is where these projects actually lose people."),
+			paragraph("None of the four speech vendors is reached through its SDK. Four SDKs, each pinning its own HTTP client, for what amounts to two multipart uploads and two JSON posts is a bad trade \u2014 and audio endpoints are the most stable surface any of them expose."),
+
+			heading("The transcript is editable, and that is a correctness feature"),
+			paragraph("Every speech-to-text system mishears technical vocabulary. The free browser one mishears it badly \u2014 it is trained for dictation, and \u201cidempotent\u201d, \u201cKubernetes\u201d and \u201cp99\u201d are not dictation."),
+			paragraph("If the grader reads the transcript and the transcript is wrong, the score measures the transcriber. So what was heard is shown, and can be corrected, before it is submitted. The grading only ever reads text, which means typing the answer instead is a first-class path rather than a fallback \u2014 useful on Firefox, which has no built-in recognition at all."),
+			paragraph("Feedback interrupts rather than scrolling past. After each answer the grade appears and the next question waits behind a button, because feedback that vanishes while the next question is already being read aloud is feedback nobody read \u2014 and the feedback is the entire point of practising."),
+
+			heading("Three sources, and one of them is a lie everyone tells"),
+			table(
+				["Source", "How it is read", "What it is worth"],
+				[
+					["Resume", "PDF, DOCX or text, parsed server-side", "The strongest source. Everything else refines it"],
+					["GitHub", "Public REST API \u2014 account, non-forked repos, languages weighted by repository size", "The only source that is evidence rather than claims"],
+					["LinkedIn", "You paste your own About and Experience text", "Best for titles, dates, and how you describe your own work"],
+				],
+			),
+			paragraph("LinkedIn has no public profile API and scraping it violates its terms. Every product claiming to \u201cimport your LinkedIn\u201d is either scraping it or asking you to paste it. This one asks you to paste it, says so plainly, and is more accurate for it \u2014 pasting takes ten seconds and returns better text than a scraper would."),
+			paragraph("GitHub is the source that produces questions nobody can prepare for, because it is arithmetic over evidence. \u201cYour busiest repository by volume is Python and your resume leads with Go\u201d is a real interview question, and no model invented it."),
+			paragraph("The three are distilled into one brief \u2014 skills with the evidence behind them, projects, seniority, the areas worth pressing on, and explicitly the contradictions between sources. That last field is the most valuable thing in the brief. A resume claiming five years of Kubernetes against a GitHub account with none of it is exactly what a real interviewer would open with."),
+			paragraph("The brief costs one model call and is stored, because it does not change between interviews. Rebuilding it per session would be paying repeatedly for the same answer."),
+
+			heading("What it does not claim"),
+			bullets(
+				"The score is not a hiring signal. It is a rubric score from one model against points another call wrote, on answers a transcriber may have mangled. It is useful for tracking your own improvement across sessions; it is not a number to put on anything.",
+				"It cannot assess what a whiteboard assesses. Questions are written to be answered out loud in one or two minutes, so there is no code execution, no diagram and no multi-part problem. That is a deliberate scope, not a gap to be filled later.",
+				"Browser speech-to-text is genuinely not good enough to be graded on. It is there so the project runs before you have found a key, and the interface says so rather than letting you discover it from a low score.",
+				"Nothing is stored that does not need to be. Audio is forwarded, transcribed and dropped \u2014 it is biometric, it is large, and the text is what gets read. Keys are never returned to the browser, only the last four characters. Everything, resume included, is deleted after the retention window.",
+			),
+
+			heading("The thing worth taking away"),
+			paragraph("Almost every design decision in this project is the same decision made in a different place: find the part of the problem that is not actually a language problem, and take it away from the model."),
+			paragraph("The distribution of question types is division. The difficulty arc is a rule. The report's averages are sums. What remains \u2014 writing a question that presses on a specific claim in a specific resume, judging whether an answer named the trade-off it skipped \u2014 is genuinely language, and a model is very good at it."),
+			paragraph("The failure mode of agent projects is not that models are bad at language. It is that everything gets handed to the model because everything can be, and then none of it can be counted, tested or trusted."),
+		],
+	},
 ]
 
 
