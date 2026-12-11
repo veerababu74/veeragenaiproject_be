@@ -121,7 +121,8 @@ class AuthenticationValidationTests(unittest.TestCase):
         self.assertTrue(has_project_access(user, "future-project"))
         self.assertFalse(has_project_access(user, "basic-rag"))
         self.assertTrue(has_project_access({"role": "admin", "blocked_projects": ["basic-rag"]}, "basic-rag"))
-        self.assertFalse(has_project_access({"role": "demo", "blocked_projects": []}, "future-project"))
+        self.assertTrue(has_project_access({"role": "demo", "blocked_projects": []}, "future-project"))
+        self.assertFalse(has_project_access({"role": "demo", "blocked_projects": ["basic-rag"]}, "basic-rag"))
 
     def test_default_landing_content_has_required_public_sections(self):
         content = LandingContent(**DEFAULT_LANDING_CONTENT)

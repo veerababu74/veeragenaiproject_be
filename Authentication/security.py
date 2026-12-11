@@ -54,6 +54,6 @@ async def current_user_id(access_token: str | None = Cookie(default=None)):
 
 
 def has_project_access(user, project_id):
-    return bool(user) and user.get("role") != "demo" and (
+    return bool(user) and (
         user.get("role") == "admin" or project_id not in user.get("blocked_projects", [])
     )

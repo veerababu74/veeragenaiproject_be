@@ -148,17 +148,6 @@ async def mongodb_unavailable(request: Request, error: PyMongoError):
 @app.middleware("http")
 async def log_request(request: Request, call_next):
 	started = perf_counter()
-	if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path not in {
-		"/auth/login", "/auth/register", "/auth/google", "/auth/logout"
-	}:
-		user_id = decode_access_token(request.cookies.get("access_token"))
-		if user_id and ObjectId.is_valid(user_id):
-			user = await users.find_one({"_id": ObjectId(user_id)}, {"role": 1})
-			if user and user.get("role") == "demo":
-				return JSONResponse(
-					status_code=403,
-					content={"detail": "Create an account or sign in with Google to interact with projects"},
-				)
 	try:
 		response = await call_next(request)
 	except Exception:
