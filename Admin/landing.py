@@ -197,8 +197,8 @@ INTERVIEW_AGENT_PROJECT = {
     "summary": "Upload your resume, point it at your GitHub, choose how many questions and what kind — then answer out loud. The plan is written before the first question is asked, so the count and the mix are exact, and every answer is graded against what a strong one should have contained.",
     "category": "Generative AI",
     "tags": ["Agents", "Speech to Text", "Text to Speech", "Whisper", "ElevenLabs", "Evaluation"],
-    "image_url": "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&w=1400&q=85",
-    "image_alt": "Two people mid-conversation across a desk in an interview",
+    "image_url": "https://images.unsplash.com/photo-1589903308904-1010c2294adc?auto=format&fit=crop&w=1400&h=800&q=85",
+    "image_alt": "Studio microphone and audio setup for a live spoken AI interview",
     "status": "available",
     "featured": True, "show_public": True, "show_workspace": True, "display_order": 3,
     "project_url": "#signin",
@@ -440,6 +440,25 @@ async def ensure_marketing_copilot_project():
 
 async def ensure_interview_agent_project():
     await _ensure_built_in_project(INTERVIEW_AGENT_PROJECT)
+    # Replace the old tall portrait stock photo in existing MongoDB catalogs.
+    await project_catalog.update_one(
+        {
+            "_id": "default",
+            "projects": {
+                "$elemMatch": {
+                    "id": "interview-agent",
+                    "image_url": "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&w=1400&q=85",
+                }
+            },
+        },
+        {
+            "$set": {
+                "projects.$.image_url": INTERVIEW_AGENT_PROJECT["image_url"],
+                "projects.$.image_alt": INTERVIEW_AGENT_PROJECT["image_alt"],
+                "updated_at": datetime.now(timezone.utc),
+            }
+        },
+    )
 
 
 async def ensure_lab_projects():
